@@ -1,0 +1,7 @@
+# Lab 01 - versões mínimas testadas em dez/2026
+bedrock-agentcore>=1.30
+playwright>=1.55
+boto3>=1.40
+mcp>=2.3,<3
+httpx2
+strands-agents>=1.69

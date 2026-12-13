@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS-LABS / lab 01 agentcore-browser-crawler - servidor MCP no AgentCore Runtime
+  (protocolo MCP, autenticação JWT do Cognito).
+
+Parameters:
+  Prefix: { Type: String, Default: lab01crawler }
+  ImageUri: { Type: String, Description: "URI da imagem no ECR (com tag)" }
+  RuntimeRoleArn: { Type: String }
+  DiscoveryUrl: { Type: String }
+  ClientId: { Type: String }
+  BrowserId: { Type: String }
+  BucketName: { Type: String }
+
+Resources:
+  McpRuntime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: !Sub "${Prefix}_mcp_crawler"
+      Description: Servidor MCP de crawler usando AgentCore Browser
+      RoleArn: !Ref RuntimeRoleArn
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref ImageUri
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      ProtocolConfiguration: MCP
+      AuthorizerConfiguration:
+        CustomJWTAuthorizer:
+          DiscoveryUrl: !Ref DiscoveryUrl
+          AllowedClients: [!Ref ClientId]
+      EnvironmentVariables:
+        BROWSER_ID: !Ref BrowserId
+        OUTPUT_BUCKET: !Ref BucketName
+        AWS_REGION: !Ref AWS::Region
+        MAX_PAGES_LIMIT: "25"
+        MAX_DEPTH_LIMIT: "2"
+      Tags:
+        project: aws-labs
+        lab: 01-agentcore-browser-crawler
+
+Outputs:
+  AgentRuntimeArn: { Value: !GetAtt McpRuntime.AgentRuntimeArn }
+  AgentRuntimeId: { Value: !GetAtt McpRuntime.AgentRuntimeId }

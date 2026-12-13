@@ -1,0 +1,14 @@
+# Configuração local e segredos (nunca no git: este repositório é público)
+.labs.env
+.mcp.json
+.env
+*.local.json
+.claude/
+
+# Artefatos de execução
+.venv/
+__pycache__/
+output/
+.last_image*
+*.log
+.DS_Store

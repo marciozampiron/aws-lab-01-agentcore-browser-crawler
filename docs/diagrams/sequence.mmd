@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor U as Usuário (invoke_agent.py)
+    participant RT as AgentCore Runtime<br/>Agente Strands
+    participant LLM as Amazon Bedrock<br/>Nova 2 Lite
+    participant KB as AWS Knowledge<br/>MCP Server
+    participant BR as AgentCore Browser
+    participant WEB as Site alvo
+    participant S3 as Amazon S3
+
+    U->>RT: InvokeAgentRuntime {prompt} (SigV4)
+    RT->>LLM: Converse (prompt + ferramentas)
+    LLM-->>RT: toolUse crawl_site(start_url, max_pages)
+    RT->>BR: StartBrowserSession
+    BR-->>RT: sessionId + WebSocket CDP assinado
+    loop BFS até max_pages
+        RT->>BR: page.goto(url) via CDP
+        BR->>WEB: HTTP GET
+        WEB-->>BR: HTML
+        BR-->>RT: título, texto, links
+    end
+    RT->>BR: StopBrowserSession (para de cobrar)
+    RT->>S3: PutObject crawls/host/ts.jsonl
+    RT->>LLM: Converse (toolResult com resumo)
+    opt dúvida sobre serviço AWS
+        LLM-->>RT: toolUse aws_kb_search_documentation
+        RT->>KB: MCP tools/call (HTTPS)
+        KB-->>RT: trechos da documentação
+        RT->>LLM: Converse (toolResult)
+    end
+    LLM-->>RT: resposta final
+    RT-->>U: {answer, usage: tokens e custo}

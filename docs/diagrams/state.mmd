@@ -1,0 +1,23 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Ocioso: Runtime publicado
+    Ocioso --> Iniciando: InvokeAgentRuntime (cold start)
+    Iniciando --> Pensando: container pronto (/ping Healthy)
+    Ocioso --> Pensando: invocação com microVM ativa
+
+    state "Sessão do AgentCore Browser" as Sessao {
+        [*] --> Abrindo: StartBrowserSession
+        Abrindo --> Navegando: CDP conectado
+        Navegando --> Navegando: próxima URL da fila
+        Navegando --> Encerrada: fila vazia ou max_pages
+        Navegando --> Encerrada: erro ou timeout (15 min)
+        Encerrada --> [*]: StopBrowserSession
+    }
+
+    Pensando --> Sessao: toolUse fetch_page / crawl_site
+    Sessao --> Pensando: toolResult
+    Pensando --> ConsultandoDocs: toolUse aws_kb_*
+    ConsultandoDocs --> Pensando: toolResult
+    Pensando --> Respondendo: stopReason end_turn
+    Respondendo --> Ocioso: resposta enviada
+    Ocioso --> [*]: sessão do Runtime expira por inatividade

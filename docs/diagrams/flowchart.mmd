@@ -1,0 +1,17 @@
+flowchart TD
+    A([Pergunta do usuário]) --> B[Agente Strands monta o prompt<br/>com as ferramentas disponíveis]
+    B --> C{O modelo precisa<br/>de dados externos?}
+    C -- não --> R([Responde com as fontes])
+    C -- página da web --> D{Uma URL ou<br/>várias páginas?}
+    C -- docs AWS --> K[aws_kb_search_documentation<br/>AWS Knowledge MCP] --> B
+    D -- uma --> F[fetch_page]
+    D -- várias --> G[crawl_site<br/>limites: 10 páginas, profundidade 2]
+    F --> S[Abre sessão no AgentCore Browser]
+    G --> S
+    S --> Q{Próxima URL na fila<br/>e abaixo do limite?}
+    Q -- não --> X[Fecha a sessão<br/>StopBrowserSession]
+    Q -- sim --> RB{robots.txt permite?}
+    RB -- não --> Q
+    RB -- sim --> N[Navega e extrai título, texto e links]
+    N --> L[Enfileira links do mesmo domínio<br/>se profundidade < máx] --> W[espera 1 s] --> Q
+    X --> J[Salva JSONL no S3] --> B

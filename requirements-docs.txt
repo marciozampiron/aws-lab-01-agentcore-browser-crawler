@@ -1,0 +1,4 @@
+# Só para gerar os diagramas (tools/render_diagrams.sh)
+diagrams>=0.24
+cairosvg>=2.7    # usado por tools/add_aws_icon.sh
+# Também precisa de: Graphviz (sudo apt install graphviz) e Node.js 18+ (npx @mermaid-js/mermaid-cli)

@@ -1,0 +1,215 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS-LABS / lab 01 agentcore-browser-crawler - recursos base: bucket S3, browser
+  customizado com gravação, Cognito (auth do MCP), ECR e role do Runtime.
+
+Parameters:
+  Prefix:
+    Type: String
+    Default: lab01crawler
+    AllowedPattern: "[a-z][a-z0-9]{2,15}"
+    Description: Prefixo dos recursos (minúsculas e números)
+  EnableRecording:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Gravar as sessões do browser no S3 (replay no console)
+
+Conditions:
+  Recording: !Equals [!Ref EnableRecording, "true"]
+
+Resources:
+  # ---------- Saída do crawler + gravações ----------
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${Prefix}-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - Id: expira-em-30-dias
+            Status: Enabled
+            ExpirationInDays: 30
+      Tags:
+        - { Key: project, Value: aws-labs }
+        - { Key: lab, Value: 01-agentcore-browser-crawler }
+
+  # ---------- Role que o AgentCore Browser assume para gravar no S3 ----------
+  BrowserRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-browser-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: bedrock-agentcore.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+              ArnLike: { "aws:SourceArn": !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*" }
+      Policies:
+        - PolicyName: recordings-to-s3
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:ListMultipartUploadParts, s3:AbortMultipartUpload]
+                Resource: !Sub "${DataBucket.Arn}/recordings/*"
+                Condition:
+                  StringEquals: { "aws:ResourceAccount": !Ref AWS::AccountId }
+
+  # ---------- Browser customizado (rede pública + gravação) ----------
+  CrawlerBrowser:
+    Type: AWS::BedrockAgentCore::BrowserCustom
+    Properties:
+      Name: !Sub "${Prefix}_browser"
+      Description: Browser do lab de crawler (AWS-LABS)
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      ExecutionRoleArn: !GetAtt BrowserRole.Arn
+      RecordingConfig: !If
+        - Recording
+        - Enabled: true
+          S3Location:
+            Bucket: !Ref DataBucket
+            Prefix: recordings/
+        - !Ref AWS::NoValue
+      Tags:
+        project: aws-labs
+        lab: 01-agentcore-browser-crawler
+
+  # ---------- Cognito: quem pode chamar o servidor MCP ----------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${Prefix}-mcp-users"
+      Policies:
+        PasswordPolicy: { MinimumLength: 12 }
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub "${Prefix}-mcp-client"
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AccessTokenValidity: 60
+      TokenValidityUnits: { AccessToken: minutes }
+
+  # ---------- Imagem do servidor MCP ----------
+  Repository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub "${Prefix}-mcp-server"
+      EmptyOnDelete: true
+      ImageScanningConfiguration: { ScanOnPush: true }
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"mantem 6 imagens (mcp + agent)",
+          "selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":6},
+          "action":{"type":"expire"}}]}
+
+  # ---------- Role de execução dos dois Runtimes (agente Strands e servidor MCP) ----------
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${Prefix}-runtime-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: bedrock-agentcore.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId }
+              ArnLike: { "aws:SourceArn": !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*" }
+      Policies:
+        - PolicyName: runtime-basics
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: EcrPull
+                Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !GetAtt Repository.Arn
+              - Sid: EcrToken
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: Logs
+                Effect: Allow
+                Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents,
+                         logs:DescribeLogStreams, logs:DescribeLogGroups]
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:*"
+              - Sid: Tracing
+                Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords,
+                         xray:GetSamplingRules, xray:GetSamplingTargets]
+                Resource: "*"
+              - Sid: Metrics
+                Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals: { "cloudwatch:namespace": bedrock-agentcore }
+              - Sid: WorkloadIdentity
+                Effect: Allow
+                Action: [bedrock-agentcore:GetWorkloadAccessToken,
+                         bedrock-agentcore:GetWorkloadAccessTokenForJWT,
+                         bedrock-agentcore:GetWorkloadAccessTokenForUserId]
+                Resource:
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default/workload-identity/*"
+        - PolicyName: use-browser-and-s3
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BrowserSessions
+                Effect: Allow
+                Action: [bedrock-agentcore:StartBrowserSession, bedrock-agentcore:StopBrowserSession,
+                         bedrock-agentcore:GetBrowserSession, bedrock-agentcore:ListBrowserSessions,
+                         bedrock-agentcore:UpdateBrowserStream,
+                         bedrock-agentcore:ConnectBrowserAutomationStream,
+                         bedrock-agentcore:GetBrowser]
+                Resource:
+                  - !GetAtt CrawlerBrowser.BrowserArn
+                  # formatos de ARN variam entre docs (browser/ e browser-custom/): cobrimos os dois
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:browser/*"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:browser-custom/*"
+                  - !Sub "arn:aws:bedrock-agentcore:${AWS::Region}:aws:browser/aws.browser.v1"
+              - Sid: CrawlOutput
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub "${DataBucket.Arn}/crawls/*"
+        - PolicyName: invoke-bedrock-models
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AgentModel
+                Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - "arn:aws:bedrock:*::foundation-model/*"
+                  - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
+
+Outputs:
+  BucketName: { Value: !Ref DataBucket }
+  BrowserId: { Value: !GetAtt CrawlerBrowser.BrowserId }
+  BrowserArn: { Value: !GetAtt CrawlerBrowser.BrowserArn }
+  UserPoolId: { Value: !Ref UserPool }
+  UserPoolClientId: { Value: !Ref UserPoolClient }
+  DiscoveryUrl:
+    Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}/.well-known/openid-configuration"
+  RepositoryUri: { Value: !GetAtt Repository.RepositoryUri }
+  RuntimeRoleArn: { Value: !GetAtt RuntimeRole.Arn }

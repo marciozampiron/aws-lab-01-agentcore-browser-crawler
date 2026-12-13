@@ -1,0 +1,52 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  AWS-LABS / lab 01 agentcore-browser-crawler - agente Strands no AgentCore Runtime
+  (protocolo HTTP, autenticação IAM/SigV4). O crawler roda dentro do agente.
+
+Parameters:
+  Prefix: { Type: String, Default: lab01crawler }
+  ImageUri: { Type: String, Description: "URI da imagem do agente no ECR (com tag)" }
+  RuntimeRoleArn: { Type: String }
+  BrowserId: { Type: String }
+  BucketName: { Type: String }
+  ModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+  ModelPriceIn:
+    Type: String
+    Default: "0.33"
+    Description: "US$ por 1M tokens de entrada (só para o relatório de usage)"
+  ModelPriceOut:
+    Type: String
+    Default: "2.75"
+    Description: "US$ por 1M tokens de saída (só para o relatório de usage)"
+
+Resources:
+  AgentRuntime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: !Sub "${Prefix}_agent"
+      Description: Agente Strands de pesquisa web com AgentCore Browser
+      RoleArn: !Ref RuntimeRoleArn
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref ImageUri
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      ProtocolConfiguration: HTTP
+      EnvironmentVariables:
+        BROWSER_ID: !Ref BrowserId
+        OUTPUT_BUCKET: !Ref BucketName
+        AWS_REGION: !Ref AWS::Region
+        MODEL_ID: !Ref ModelId
+        MODEL_PRICE_IN: !Ref ModelPriceIn
+        MODEL_PRICE_OUT: !Ref ModelPriceOut
+        MAX_PAGES_LIMIT: "10"
+        MAX_DEPTH_LIMIT: "2"
+      Tags:
+        project: aws-labs
+        lab: 01-agentcore-browser-crawler
+
+Outputs:
+  AgentRuntimeArn: { Value: !GetAtt AgentRuntime.AgentRuntimeArn }
+  AgentRuntimeId: { Value: !GetAtt AgentRuntime.AgentRuntimeId }
