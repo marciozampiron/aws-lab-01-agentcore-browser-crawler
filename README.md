@@ -8,9 +8,9 @@ mcp_servers: [aws-knowledge, aws-documentation, aws-pricing, bedrock-agentcore, 
 region: us-east-1
 iac: cloudformation          # cloudformation | cdk | nenhum
 cost_estimate_usd: 0.50      # ver docs/cost.md
-cost_actual_usd: null        # medido ~0.08 (uso); preencher com o valor faturado do Cost Explorer
+cost_actual_usd: null        # faturado pendente (última consulta ao Cost Explorer: 2026-12-14 03:39 UTC, sem Bedrock/AgentCore); uso estimado ~0.12 com o teste de 10 páginas
 created: 2026-12-13
-last_run: 2026-12-13
+last_run: 2026-12-14
 model: us.amazon.nova-2-lite-v1:0   # padrão; Claude Haiku 4.5 é opcional via MODEL_ID
 tags: [agentcore, browser, crawler, mcp, strands, playwright]
 ---
@@ -108,14 +108,23 @@ python client/invoke_agent.py "Leia https://zampaitech.blogspot.com/2026/12/gold
 | `docs/guide/` | Guias da série: arquitetura padrão, MCPs, método de custo, guia para artigos |
 | `CONVENTIONS.md` | Regras comuns a todos os labs ([índice da série](https://github.com/marciozampiron/aws-labs)) |
 
-## Resultados (execução de 2026-12-13, us-east-1, Nova 2 Lite)
+## Resultados (fases 1 a 3 em 2026-12-13, fase 4 e teste complementar de 10 páginas em 2026-12-14, us-east-1)
 
 | Fase | Resultado |
 |---|---|
-| 1. Crawler pelo terminal | 3 páginas do blog, 0 erros, ~20 s (quase tudo abertura/fechamento da sessão do browser) |
+| 1. Crawler pelo terminal | 2026-12-13: 3 páginas do blog, 0 erros, ~20 s (quase tudo abertura/fechamento da sessão do browser). Teste complementar em 2026-12-14 no site de treino `books.toscrape.com`: 10 páginas distintas, todas HTTP 200, 0 erros, 41 s, sessão encerrada |
 | 2. Agente local | Resumo correto do artigo em 5 tópicos, 23,6 s, ~8,8 mil tokens, US$ 0,006 |
 | 3. Agente no AgentCore Runtime | Mesma pergunta em 23,7 s e US$ 0,006 (sem latência extra); crawl de 3 páginas em ~27 s com JSONL no S3 e replay gravado |
-| 4. Servidor MCP no Runtime | ainda não executada |
+| 4. Servidor MCP no Runtime | 2026-12-14: `crawl_site` chamado pelo cliente Python (30 s) e pelo Claude Code com o servidor remoto `crawler-aws` (36 s); nas duas chamadas, 3 páginas HTTP 200, 0 erros, JSONL no S3 e sessão do browser encerrada. O modelo foi o do Claude Code, não o Nova 2 Lite. Kiro não foi testado |
+
+### Critérios de sucesso (conferidos em 2026-12-14)
+
+| Critério | Situação |
+|---|---|
+| (1) crawl de 10 páginas pelo terminal | atingido no teste complementar de 2026-12-14 (`books.toscrape.com`, 10 páginas distintas, HTTP 200, 0 erros, uma única execução). A fase 1 original no blog observou 3 páginas; o blog só tem 5 páginas públicas rastreáveis, por isso a troca de domínio |
+| (2) agente no Runtime responde citando páginas que leu | atingido (fase 3) |
+| (3) servidor MCP no Runtime usado pelo Claude Code | atingido (fase 4, 2026-12-14) |
+| (4) custo total abaixo de US$ 1 | provável pela estimativa de uso (~US$ 0,12 com o teste de 10 páginas), **faturado pendente** no Cost Explorer |
 
 Três correções saíram da execução: permissão de leitura no container, `libatomic1` para o Playwright em ARM64
 e `BUILD_NETWORK=host` no build. Detalhes, problemas e conclusões em [docs/results.md](docs/results.md).
@@ -131,10 +140,14 @@ Todos os 8 prints, com legendas, em [docs/results.md](docs/results.md#prints-do-
 
 ## Custo
 
-Estimativa: **~US$ 0,50** para o lab inteiro. Medido em 2026-12-13: **~US$ 0,08** somando as duas execuções
-(fases 1 a 3 e a recriação para os prints): ~US$ 0,055 de modelo (Nova 2 Lite, ~110 mil tokens) + centavos de
-Browser, Runtime, S3 e ECR. Com Claude Haiku 4.5 o modelo custaria ~3x mais. O valor faturado aparece no Cost Explorer
-em ~24 h. Teardown completo: nada ficou na conta. Detalhes em [docs/cost.md](docs/cost.md).
+Estimativa: **~US$ 0,50** para o lab inteiro. Estimado pelo uso em 2026-12-13: **~US$ 0,07** na primeira execução
+das fases 1 a 3 e **~US$ 0,08** no total com a repetição da fase 3 para os prints (os US$ 0,08 incluem os US$ 0,07).
+A fase 4 (2026-12-14) acrescenta ~US$ 0,01 de uso na AWS e ~US$ 0,03 de consultas pagas à API do Cost Explorer,
+somando ~US$ 0,12. O teste complementar de 10 páginas (2026-12-14, uma sessão de ~39 s do browser gerenciado)
+acrescenta ~US$ 0,002, e o total estimado continua em **~US$ 0,12** (US$ 0,122 sem arredondar). O valor faturado ainda
+não está consolidado: a última consulta, em 2026-12-14 às 03:39 UTC, trouxe todos os dias como `Estimated` e ainda sem
+Bedrock e AgentCore. Com Claude Haiku 4.5 o modelo custaria ~3x mais.
+Teardown completo nas duas datas: nada ficou na conta. Detalhes em [docs/cost.md](docs/cost.md).
 
 ## Uso responsável
 

@@ -39,6 +39,18 @@ Durante o crawl, abra **Console > Bedrock AgentCore > Built-in tools > Browser**
 **O que observar:** sessão isolada e efêmera; conexão CDP via WebSocket assinado (SigV4);
 `client.stop()` encerrando a cobrança; timeout padrão de 15 min (máx. 8 h); tempo por página (`elapsed_ms`).
 
+**Crawl de 10 páginas (critério 1).** O blog tem poucas páginas públicas rastreáveis (o `robots.txt` do Blogger bloqueia
+`/search`), então o teste de 10 páginas de 2026-12-14 usou o site de treino [Books to Scrape](https://books.toscrape.com/):
+
+```bash
+unset OUTPUT_BUCKET   # JSONL em output/ em vez do S3
+python -m crawler.cli https://books.toscrape.com/index.html --region us-east-1 --browser-id aws.browser.v1 \
+  --max-pages 10 --max-depth 2 --delay 1
+```
+
+Confira no JSONL que as 10 linhas têm URL, título e texto distintos, status 200 e `error: null`: o crawler conta bloqueios
+por `robots.txt` e erros no limite de páginas. Resultado em [results.md](results.md#teste-complementar-da-fase-1-10-páginas-2026-12-14).
+
 ## Fase 2 — Agente Strands local
 
 **Objetivo:** testar o agente com o mesmo código que vai para o Runtime, antes de pagar por deploy.
@@ -99,6 +111,20 @@ python client/test_remote.py https://zampaitech.blogspot.com/2026/12/golden-path
 
 No Claude Code: copie `.mcp.json.example` para `.mcp.json`, ponha a URL impressa no bloco `crawler-aws`
 e peça *"use crawl_site em https://zampaitech.blogspot.com/2026/12/golden-path-no-laptop-backstage-jenkins.html com 3 páginas"*.
+
+Como foi validado em 2026-12-14, sem tocar em nenhuma configuração existente: um arquivo temporário fora do repositório
+com só o bloco `crawler-aws` (URL real do Runtime, cabeçalho `Bearer ${BEARER_TOKEN}` literal) e o Claude Code em modo
+não interativo, com `BEARER_TOKEN` só no ambiente do processo:
+
+```bash
+claude -p "Use exclusivamente a ferramenta crawl_site do servidor remoto crawler-aws ..." \
+  --mcp-config /caminho/temporario/mcp-crawler-aws.json --strict-mcp-config \
+  --tools "" --allowedTools "mcp__crawler-aws__crawl_site" --disallowedTools "WebSearch,WebFetch" \
+  --output-format stream-json --verbose
+```
+
+O `stream-json` registra o `tool_use` e o `tool_result` da chamada, que dá para cruzar com o JSONL no S3, a sessão do
+browser e o log do Runtime. Gere o token logo antes: ele vale 60 min. Apague o arquivo temporário no fim.
 
 **O que observar:** diferença entre os dois jeitos de usar o mesmo crawler na AWS (agente próprio vs. ferramenta MCP para um assistente).
 
