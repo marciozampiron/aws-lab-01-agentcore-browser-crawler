@@ -7,8 +7,8 @@ services: [Amazon Bedrock AgentCore Browser, Amazon Bedrock AgentCore Runtime, A
 mcp_servers: [aws-knowledge, aws-documentation, aws-pricing, bedrock-agentcore, crawler (próprio)]
 region: us-east-1
 iac: cloudformation          # cloudformation | cdk | nenhum
-cost_estimate_usd: 0.50      # ver docs/cost.md
-cost_actual_usd: null        # faturado pendente (última consulta ao Cost Explorer: 2026-12-14 03:39 UTC, sem Bedrock/AgentCore); uso estimado ~0.12 com o teste de 10 páginas
+cost_estimate_usd: 0.25      # estimativa inicial para a execução, com orçamento de US$ 0,50
+cost_actual_usd: null        # faturamento pendente no Cost Explorer em 2026-12-14. Ver docs/cost.md
 created: 2026-12-13
 last_run: 2026-12-14
 model: us.amazon.nova-2-lite-v1:0   # padrão; Claude Haiku 4.5 é opcional via MODEL_ID
@@ -140,14 +140,14 @@ Todos os 8 prints, com legendas, em [docs/results.md](docs/results.md#prints-do-
 
 ## Custo
 
-Estimativa: **~US$ 0,50** para o lab inteiro. Estimado pelo uso em 2026-12-13: **~US$ 0,07** na primeira execução
-das fases 1 a 3 e **~US$ 0,08** no total com a repetição da fase 3 para os prints (os US$ 0,08 incluem os US$ 0,07).
-A fase 4 (2026-12-14) acrescenta ~US$ 0,01 de uso na AWS e ~US$ 0,03 de consultas pagas à API do Cost Explorer,
-somando ~US$ 0,12. O teste complementar de 10 páginas (2026-12-14, uma sessão de ~39 s do browser gerenciado)
-acrescenta ~US$ 0,002, e o total estimado continua em **~US$ 0,12** (US$ 0,122 sem arredondar). O valor faturado ainda
-não está consolidado: a última consulta, em 2026-12-14 às 03:39 UTC, trouxe todos os dias como `Estimated` e ainda sem
-Bedrock e AgentCore. Com Claude Haiku 4.5 o modelo custaria ~3x mais.
-Teardown completo nas duas datas: nada ficou na conta. Detalhes em [docs/cost.md](docs/cost.md).
+O orçamento do lab foi de **US$ 0,50**. A estimativa inicial para a execução foi de **US$ 0,25**.
+Com base no uso registrado, o custo estimado na AWS ficou em **US$ 0,12** (US$ 0,122 antes do arredondamento).
+
+- **13/12/2026** — A primeira execução das fases 1 a 3 ficou em cerca de US$ 0,07. Com a repetição da fase 3 para as capturas de tela, a estimativa chegou a US$ 0,08.
+- **14/12/2026** — A fase 4 acrescentou cerca de US$ 0,01 de uso e US$ 0,03 em consultas à API do Cost Explorer. O teste complementar de dez páginas acrescentou cerca de US$ 0,002.
+
+**Faturamento pendente.** Em 14/12, o Cost Explorer ainda mostrava os dois dias como estimados, sem lançamentos de Bedrock e AgentCore.
+A limpeza dos recursos do lab foi concluída nas duas datas. Veja a [composição dos custos, a comparação com Claude Haiku 4.5 e a verificação da limpeza](docs/cost.md).
 
 ## Uso responsável
 

@@ -77,14 +77,15 @@ Bedrock e nenhuma consulta ao Cost Explorer.
 | Teste complementar de 10 páginas (2026-12-14) | ~US$ 0,002 |
 | **Total estimado** | **~US$ 0,12** (US$ 0,122 sem arredondar) |
 
-Estimado não é faturado: o total confirmado só sai do Cost Explorer ou da fatura.
-
 ## Custo real
 
-> **Faturado ainda pendente.** Última consulta realizada: API do Cost Explorer em 2026-12-14 às 03:39 UTC, conta de testes
-> do lab (membro de uma AWS Organization), métrica `UnblendedCost`, moeda USD, granularidade diária, `End` exclusivo.
-> Os dois dias vieram com `Estimated: true` e o dia 13 ainda sem Bedrock, AgentCore e ECR. Consultar de novo a partir de
-> **2026-12-16** (e confirmar no console), sem repetir o deploy.
+> **Faturamento pendente.** Na conferência pelo console do Cost Explorer em 14/12/2026, os dias 13 e 14
+> ainda apareciam como estimados. Bedrock e AgentCore ainda não tinham lançamentos visíveis e o filtro de tags
+> não oferecia a tag do lab. O total de US$ 0,00 exibido com duas casas decimais não comprova custo zero.
+
+A tabela registra a consulta à API de 14/12/2026 às 03:39 UTC, anterior ao teste complementar das 04:05 UTC.
+Usei a conta de testes do lab, a métrica `UnblendedCost` em USD e granularidade diária. A data final de cada
+intervalo é exclusiva.
 
 | Período | Fases cobertas | Filtro | Valor no Cost Explorer | Status |
 |---|---|---|---|---|

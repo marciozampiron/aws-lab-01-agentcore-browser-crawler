@@ -68,13 +68,17 @@ python -m crawler.cli "$URL" --region us-east-1 --browser-id aws.browser.v1 --ma
 | 9 | 1 | `/catalogue/category/books/business_35/index.html` | 200 | Business \| Books to Scrape - Sandbox | 1979 |
 | 10 | 1 | `/catalogue/category/books/childrens_11/index.html` | 200 | Childrens \| Books to Scrape - Sandbox | 1991 |
 
-**Como conferi:** no JSONL, 10 URLs distintas, 10 títulos distintos e 10 textos distintos depois de normalizar espaços
-e caixa; todas com `error: null` e de 803 a 2.059 caracteres de texto útil (listas de livros, preços e categorias).
-Nenhuma é alias, cópia mobile ou página de erro, e cada URL pedida respondeu nela mesma, sem redirecionamento. A
-sessão aparece como `TERMINATED` na lista de sessões do `aws.browser.v1`. As 10 páginas ficaram na profundidade 1 porque a
-home já tem 73 links; a profundidade 2 só seria usada se faltassem páginas. As 10 navegações somaram 20,1 s (~2 s
-por página) e os intervalos, 10 s; os ~11 s restantes foram abrir a sessão, conectar via CDP, ler o `robots.txt`,
-salvar o JSONL e fechar a sessão.
+A página inicial ficou na **profundidade 0**. O crawler seguiu nove links diretos entre os 73 encontrados nela e
+coletou as outras **nove páginas na profundidade 1**. Assim, atingiu a meta de dez páginas sem precisar chegar
+à profundidade 2 configurada no comando.
+
+Conferi no JSONL que as dez URLs, os títulos e os textos eram distintos, mesmo após normalizar espaços e caixa.
+Cada registro tinha `error: null` e de 803 a 2.059 caracteres de texto útil (listas de livros, preços e categorias).
+Não houve redirecionamentos, versões móveis duplicadas ou páginas de erro.
+
+As dez navegações somaram 20,1 s e as pausas após cada página, 10 s. Os cerca de 11 s restantes incluíram
+a leitura de `robots.txt`, a abertura da sessão, a conexão via CDP, a gravação do JSONL e o encerramento da sessão.
+Confirmei o estado `TERMINATED` na lista de sessões do `aws.browser.v1`.
 
 ### Fase 2 — Agente Strands local
 

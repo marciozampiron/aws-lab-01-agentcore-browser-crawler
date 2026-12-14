@@ -9,7 +9,7 @@ Todos os comandos rodam a partir da raiz do repositório com o venv ativo e
 ## Fase 0 — Preparação
 
 - [ ] Brief lido (README)
-- [ ] Estimativa conferida em [cost.md](cost.md) (~US$ 0,50)
+- [ ] Conferir a [estimativa inicial de US$ 0,25 e o orçamento de US$ 0,50](cost.md) antes de executar o lab.
 - [ ] `aws sts get-caller-identity` mostra a conta de testes
 - [ ] Região com AgentCore Browser e Runtime (`us-east-1` ou `us-west-2`)
 - [ ] Modelo padrão `us.amazon.nova-2-lite-v1:0` no Bedrock (modelo da Amazon: não precisa de assinatura no Marketplace).
